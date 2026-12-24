@@ -1,0 +1,3 @@
+CREATE OR REPLACE FUNCTION public.record_bot_delivery(p_bot_id text) RETURNS void LANGUAGE sql SET search_path = public AS $$ INSERT INTO public.bot_registrations(bot_id,last_update_at,updates_count) VALUES (p_bot_id,now(),1) ON CONFLICT (bot_id) DO UPDATE SET last_update_at=now(),updates_count=coalesce(bot_registrations.updates_count,0)+1; $$;
+REVOKE ALL ON FUNCTION public.record_bot_delivery(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.record_bot_delivery(text) TO service_role;

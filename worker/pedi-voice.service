@@ -1,0 +1,13 @@
+[Unit]
+Description=Pedi Music voice worker
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/pedi/worker
+EnvironmentFile=/opt/pedi/worker/.env
+ExecStart=/usr/bin/python3 voice_worker.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

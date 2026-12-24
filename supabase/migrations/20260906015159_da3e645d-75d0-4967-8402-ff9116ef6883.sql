@@ -1,0 +1,1 @@
+ALTER TABLE public.player_state ADD COLUMN IF NOT EXISTS lights text NOT NULL DEFAULT 'off';

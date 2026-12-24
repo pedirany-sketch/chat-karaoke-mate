@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797985980451,
+      "tag": "0000_group_voice_worker_assignment",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798084525657,
+      "tag": "0001_record_telegram_delivery_status",
+      "breakpoints": true
+    }
+  ]
+}
