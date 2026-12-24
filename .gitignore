@@ -1,0 +1,27 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+.dev.vars
+.wrangler/
+
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+.output/
+.vinxi/
+.tanstack/
+.nitro/
+__pycache__/
+*.py[cod]
+*.log
+*.local
+
+# Local/editor files
+.vscode/
+.idea/
+.DS_Store
