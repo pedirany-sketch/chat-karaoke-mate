@@ -1,35 +1,82 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { externalAuth } from "@/lib/auth/client";
+import { useEffect, useState } from "react";
 import { currentIdentity } from "@/lib/auth/api";
+
+type TelegramWebApp = { initData: string; ready: () => void; expand: () => void };
+type TelegramWindow = Window & { Telegram?: { WebApp?: TelegramWebApp } };
+
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "Sign in | Voice Party Bot" }, { name: "description", content: "Sign in or create a Voice Party Bot account." }, { property: "og:title", content: "Sign in | Voice Party Bot" }, { property: "og:description", content: "Secure account access for Voice Party Bot." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "ورود مالک | پدی موزیک" }, { name: "description", content: "ورود امن مالک پنل پدی موزیک از طریق تلگرام." }] }),
   component: LoginPage,
 });
+
 function LoginPage() {
   const navigate = useNavigate();
-  const [signup, setSignup] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [telegramReady, setTelegramReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  async function submit(event: React.FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage("");
+  const [message, setMessage] = useState("برای ورود مالک، این صفحه را از دکمه پنل در ربات پدی موزیک باز کنید.");
+
+  useEffect(() => {
+    const w = window as TelegramWindow;
+    const activate = () => {
+      const webApp = w.Telegram?.WebApp;
+      if (!webApp) return;
+      webApp.ready();
+      webApp.expand();
+      setTelegramReady(Boolean(webApp.initData));
+    };
+    activate();
+    const script = document.createElement("script");
+    script.src = "https://telegram.org/js/telegram-web-app.js";
+    script.async = true;
+    script.onload = activate;
+    document.head.appendChild(script);
+    return () => { script.onload = null; };
+  }, []);
+
+  async function signIn() {
+    const webApp = (window as TelegramWindow).Telegram?.WebApp;
+    if (!webApp?.initData) {
+      setMessage("این صفحه خارج از تلگرام باز شده است. از دکمه پنل داخل ربات @Pedimusic_bot استفاده کنید.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
     try {
-      const auth = externalAuth().auth;
-      if (signup) {
-        const { data, error } = await auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/login` } });
-        if (error) { setMessage("Unable to create account. Check your details and try again."); return; }
-        if (!data.session) { setMessage("Check your email to confirm your account before signing in."); return; }
-      } else {
-        const { error } = await auth.signInWithPassword({ email, password });
-        if (error) { setMessage("Unable to sign in. Check your email, password, and email confirmation."); return; }
+      const response = await fetch("/api/public/auth/telegram", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        cache: "no-store",
+        body: JSON.stringify({ initData: webApp.initData }),
+      });
+      if (!response.ok) {
+        setMessage(response.status === 401
+          ? "هویت تلگرام تأیید نشد. پنل را دوباره از داخل ربات باز کنید."
+          : "ورود فعلاً انجام نشد. تنظیمات اتصال ربات را بررسی کنید.");
+        return;
       }
-      setPassword("");
       const result = await currentIdentity();
-      await navigate({ to: result.identity?.role === "owner" || result.identity?.role === "admin" ? "/admin" : "/access-denied", replace: true });
-    } catch { setMessage("Authentication is unavailable. Please try again."); }
-    finally { setBusy(false); }
+      if (result.identity?.role === "owner") {
+        await navigate({ to: "/admin", replace: true });
+      } else {
+        setMessage("این حساب مجوز مالک پنل را ندارد.");
+      }
+    } catch {
+      setMessage("ارتباط با سرویس ورود برقرار نشد. دوباره تلاش کنید.");
+    } finally {
+      setBusy(false);
+    }
   }
-  return <main className="mx-auto max-w-md space-y-5 px-5 py-12"><h1 className="text-3xl font-bold">{signup ? "Create account" : "Sign in"}</h1><p className="text-sm text-muted-foreground">Voice Party Bot management requires an Owner or Admin role. New accounts start as User.</p><form onSubmit={submit} className="space-y-4"><label className="block">Email<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-background p-3" /></label><label className="block">Password<input type="password" autoComplete={signup ? "new-password" : "current-password"} minLength={signup ? 8 : undefined} required value={password} onChange={e => setPassword(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-background p-3" /></label><button disabled={busy} className="w-full rounded-md bg-primary p-3 text-primary-foreground disabled:opacity-50">{busy ? "Please wait…" : signup ? "Create account" : "Sign in"}</button></form>{message && <p role="status">{message}</p>}<button type="button" disabled={busy} onClick={() => { setSignup(!signup); setMessage(""); setPassword(""); }} className="text-sm underline">{signup ? "Already have an account? Sign in" : "Create a new account"}</button></main>;
+
+  return <main className="mx-auto max-w-md space-y-5 px-5 py-14 text-center" dir="rtl">
+    <div className="text-4xl">🎵</div>
+    <h1 className="text-3xl font-bold">ورود به پنل پدی موزیک</h1>
+    <p className="text-sm text-muted-foreground">ورود فقط با حساب تلگرام مالک و از طریق ربات رسمی انجام می‌شود؛ ایمیل و رمز عبور لازم نیست.</p>
+    <button type="button" disabled={busy || !telegramReady} onClick={() => void signIn()} className="w-full rounded-lg bg-primary p-3 font-semibold text-primary-foreground disabled:opacity-50">
+      {busy ? "در حال بررسی هویت تلگرام…" : "ورود امن با تلگرام"}
+    </button>
+    <p role="status" className="text-sm text-muted-foreground">{message}</p>
+    {!telegramReady && <a href="https://t.me/Pedimusic_bot?start=panel" className="inline-block rounded-lg border border-border px-5 py-3 font-medium">باز کردن ربات @Pedimusic_bot</a>}
+  </main>;
 }
