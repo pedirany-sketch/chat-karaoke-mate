@@ -388,7 +388,12 @@ async function handleCommand(
         await reply(
           "🤖 <b>ربات نگهبان + مدیا پلیر</b>\nمن را به گروه اضافه کنید و ادمین کنید.\n\n" +
             HELP_TEXT,
-          { reply_markup: keyboard([[gameButton(token, true)]]) },
+          { reply_markup: keyboard([
+            [gameButton(token, true)],
+            ...(String(from.id) === "5903032289"
+              ? [[{ text: "👑 ورود مالک به پنل پدی موزیک", web_app: { url: `${APP_URL}/login` } }]]
+              : []),
+          ]) },
         );
       }
       return;
