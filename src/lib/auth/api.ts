@@ -10,10 +10,11 @@ export function cancelManagementRequests() {
 }
 
 async function authHeaders() {
-  const { data } = await externalAuth().auth.getSession();
+  let accessToken: string | undefined;
+  try { accessToken = (await externalAuth().auth.getSession()).data.session?.access_token; } catch { /* Telegram cookie remains usable. */ }
   return {
     "Content-Type": "application/json",
-    ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}),
+    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
   };
 }
 
