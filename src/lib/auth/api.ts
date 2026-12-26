@@ -9,14 +9,20 @@ export function cancelManagementRequests() {
   controllers.clear();
 }
 
+async function authHeaders() {
+  const { data } = await externalAuth().auth.getSession();
+  return {
+    "Content-Type": "application/json",
+    ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}),
+  };
+}
+
 export async function authenticatedApi<T extends ApiResult>(path: ManagementPath, payload: Record<string, unknown>): Promise<T> {
   const controller = new AbortController();
   controllers.add(controller);
   try {
-    const { data } = await externalAuth().auth.getSession();
-    if (!data.session) return { ok: false, error: "Sign in required or session expired" } as T;
     const response = await fetch(path, {
-      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` },
+      method: "POST", headers: await authHeaders(), credentials: "include",
       body: JSON.stringify(payload), signal: controller.signal, cache: "no-store",
     });
     if (response.status === 401 || response.status === 403) {
@@ -32,8 +38,10 @@ export async function authenticatedApi<T extends ApiResult>(path: ManagementPath
 export async function currentIdentity(): Promise<{ identity?: WebIdentity; status: number }> {
   try {
     const { data } = await externalAuth().auth.getSession();
-    if (!data.session) return { status: 401 };
-    const response = await fetch("/api/public/auth/session", { headers: { Authorization: `Bearer ${data.session.access_token}` }, cache: "no-store" });
+    const response = await fetch("/api/public/auth/session", {
+      ...(data.session ? { headers: { Authorization: `Bearer ${data.session.access_token}` } } : {}),
+      credentials: "include", cache: "no-store",
+    });
     if (!response.ok) return { status: response.status };
     const identity = await response.json() as WebIdentity;
     if (!identity.userId || !["owner", "admin", "user"].includes(identity.role)) return { status: 403 };
