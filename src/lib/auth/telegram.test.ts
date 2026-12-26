@@ -14,7 +14,7 @@ function signedInitData(userId = Number(TELEGRAM_OWNER_ID), authDate = now) {
   });
   const check = [...params.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`).join("\n");
-  const secret = createHmac("sha256", "WebAppData").update(botToken).digest();
+  const secret = createHmac("sha256", botToken).update("WebAppData").digest();
   const hash = createHmac("sha256", secret).update(check).digest("hex");
   params.set("hash", hash);
   return params.toString();
