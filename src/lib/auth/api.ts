@@ -38,9 +38,10 @@ export async function authenticatedApi<T extends ApiResult>(path: ManagementPath
 
 export async function currentIdentity(): Promise<{ identity?: WebIdentity; status: number }> {
   try {
-    const { data } = await externalAuth().auth.getSession();
+    let accessToken: string | undefined;
+    try { accessToken = (await externalAuth().auth.getSession()).data.session?.access_token; } catch { /* Continue with the Telegram HttpOnly cookie. */ }
     const response = await fetch("/api/public/auth/session", {
-      ...(data.session ? { headers: { Authorization: `Bearer ${data.session.access_token}` } } : {}),
+      ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
       credentials: "include", cache: "no-store",
     });
     if (!response.ok) return { status: response.status };
