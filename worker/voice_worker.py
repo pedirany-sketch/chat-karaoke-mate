@@ -24,8 +24,10 @@ import os
 import socket
 import sys
 import time
+from urllib.parse import urlsplit
 
-from worker_runtime import WorkerHealth, dispatch_groups
+from worker_runtime import GroupLockRegistry, WorkerHealth, dispatch_groups
+from proxy_config import parse_proxy_url, redact_proxy_credentials
 
 import httpx
 from music_search import RadioJavanProvider, is_direct_audio, resolve_search_query
@@ -43,17 +45,50 @@ try:
 except Exception:  # pragma: no cover
     YoutubeDL = None
 
-PLAYER_API = os.environ["PLAYER_API"].rstrip("/")
-WORKER_KEY = os.environ["WORKER_KEY"]
-API_ID = int(os.environ.get("API_ID") or os.environ["TG_API_ID"])
-API_HASH = os.environ.get("API_HASH") or os.environ["TG_API_HASH"]
-SESSION_STRING = os.environ.get("SESSION_STRING") or os.environ["TG_SESSION_STRING"]
-POLL_SECONDS = float(os.environ.get("POLL_SECONDS", "3"))
+def _required_env(name, *aliases):
+    for candidate in (name, *aliases):
+        value = os.environ.get(candidate, "").strip()
+        if value:
+            return value
+    raise SystemExit(f"Missing required worker variable: {name}")
+
+
+PLAYER_API = _required_env("PLAYER_API").rstrip("/")
+parsed_player_api = urlsplit(PLAYER_API)
+if parsed_player_api.scheme != "https" and parsed_player_api.hostname not in {"localhost", "127.0.0.1"}:
+    raise SystemExit("PLAYER_API must use HTTPS outside localhost")
+WORKER_KEY = _required_env("WORKER_KEY")
+try:
+    API_ID = int(_required_env("API_ID", "TG_API_ID"))
+except ValueError as exc:
+    raise SystemExit("API_ID must be a positive integer") from exc
+if API_ID <= 0:
+    raise SystemExit("API_ID must be a positive integer")
+API_HASH = _required_env("API_HASH", "TG_API_HASH")
+SESSION_STRING = _required_env("SESSION_STRING", "TG_SESSION_STRING")
+try:
+    POLL_SECONDS = float(os.environ.get("POLL_SECONDS", "3"))
+except ValueError as exc:
+    raise SystemExit("POLL_SECONDS must be numeric") from exc
+if not 1 <= POLL_SECONDS <= 30:
+    raise SystemExit("POLL_SECONDS must be between 1 and 30 seconds")
 WORKER_ID = os.environ.get("WORKER_ID") or socket.gethostname()
+PROXY_URL = os.environ.get("PROXY_URL", "").strip() or None
+TELEGRAM_PROXY_URL = os.environ.get("TELEGRAM_PROXY_URL", "").strip() or None
+TELEGRAM_PROXY = parse_proxy_url(TELEGRAM_PROXY_URL, telegram=True)
+DOWNLOAD_CONCURRENCY = max(1, min(8, int(os.environ.get("DOWNLOAD_CONCURRENCY", "2"))))
+download_slots = asyncio.Semaphore(DOWNLOAD_CONCURRENCY)
+group_locks = GroupLockRegistry()
 
 HEADERS = {"X-Worker-Key": WORKER_KEY, "X-Worker-Id": WORKER_ID}
 
-app = Client("pedi-voice", api_id=API_ID, api_hash=API_HASH, session_string=SESSION_STRING)
+app = Client(
+    "pedi-voice",
+    api_id=API_ID,
+    api_hash=API_HASH,
+    session_string=SESSION_STRING,
+    proxy=TELEGRAM_PROXY,
+)
 calls = PyTgCalls(app)
 
 # chat_id -> {"track": int, "started": float}
@@ -73,6 +108,7 @@ YDL_OPTS = {
     # YouTube blocks the default web client from datacenter IPs ("Sign in to
     # confirm you're not a bot"); the android client still resolves fine.
     "extractor_args": {"youtube": {"player_client": ["android", "ios", "web"]}},
+    **({"proxy": PROXY_URL} if PROXY_URL else {}),
 }
 
 
@@ -83,7 +119,10 @@ DOMESTIC_SEARCH_ENABLED = os.environ.get("DOMESTIC_SEARCH_ENABLED", "true").lowe
     "no",
 )
 domestic_provider = (
-    RadioJavanProvider(timeout=float(os.environ.get("DOMESTIC_SEARCH_TIMEOUT", "7")))
+    RadioJavanProvider(
+        timeout=float(os.environ.get("DOMESTIC_SEARCH_TIMEOUT", "7")),
+        proxy=PROXY_URL,
+    )
     if DOMESTIC_SEARCH_ENABLED
     else None
 )
@@ -107,7 +146,7 @@ def _ytdlp_resolve(query: str) -> str | None:
             if fmt.get("acodec") not in (None, "none") and fmt.get("url"):
                 return fmt["url"]
     except Exception as exc:
-        print(f"[ytdlp] {query!r}: {exc}", file=sys.stderr)
+        print(f"[ytdlp] resolution failed: {redact_proxy_credentials(exc)}", file=sys.stderr)
     return None
 
 
@@ -136,7 +175,8 @@ async def resolve_media_url(track: dict) -> str | None:
         return None
     loop = asyncio.get_running_loop()
     resolver = _ytdlp_resolve if url else _search_resolve
-    direct = await loop.run_in_executor(None, resolver, query)
+    async with download_slots:
+        direct = await loop.run_in_executor(None, resolver, query)
     if direct:
         resolved_cache[key] = (time.time(), direct)
         return direct
@@ -164,8 +204,8 @@ async def handle_join_jobs(jobs: list, client: httpx.AsyncClient):
             # already inside the group -> nothing to do, still report ourselves
             joined = "USER_ALREADY_PARTICIPANT" in text.upper() or "already" in text.lower()
             if not joined:
-                print(f"[join] {chat_id}: {exc}", file=sys.stderr)
-                await report(client, chat_id, "join_error", message=f"join failed: {text[:300]}", action_id=job.get("id"))
+                print(f"[join] {chat_id}: {redact_proxy_credentials(exc)}", file=sys.stderr)
+                await report(client, chat_id, "join_error", message=f"join failed: {redact_proxy_credentials(text)[:300]}", action_id=job.get("id"))
                 continue
         if joined:
             print(f"[join] assistant is in {chat_id}")
@@ -183,7 +223,7 @@ async def report(client: httpx.AsyncClient, chat_id: int, event: str, **extra):
         )
         response.raise_for_status()
     except Exception as exc:  # network hiccup must never kill the loop
-        print(f"[report] {event} failed: {exc}", file=sys.stderr)
+        print(f"[report] {event} failed: {redact_proxy_credentials(exc)}", file=sys.stderr)
 
 
 def call_config():
@@ -261,7 +301,7 @@ async def apply(job: dict, client: httpx.AsyncClient):
             active[chat_id] = {"track": track_id, "started": time.time()}
             await report(client, chat_id, "progress", position_sec=0, track_id=track_id)
         except Exception as exc:
-            await report(client, chat_id, "error", message=str(exc)[:400])
+            await report(client, chat_id, "error", message=redact_proxy_credentials(exc)[:400])
 
 
 @calls.on_update()
@@ -270,14 +310,16 @@ async def on_update(_, update):  # stream ended -> ask the app for the next trac
     if chat_id is None:
         return
     if "StreamEnded" in type(update).__name__:
-        async with httpx.AsyncClient(timeout=20) as client:
-            active.pop(chat_id, None)
-            await report(client, chat_id, "finished")
+        async with group_locks.for_chat(chat_id):
+            async with httpx.AsyncClient(timeout=20) as client:
+                active.pop(chat_id, None)
+                await report(client, chat_id, "finished")
 
 
 async def main():
     health = WorkerHealth()
     health.start(int(os.environ.get("PORT", "8080")))
+    # /health is liveness; /ready reports whether the app poll has succeeded.
     await app.start()
     await calls.start()
     me = await app.get_me()
@@ -302,16 +344,21 @@ async def main():
                 for job in payload.get("jobs", []):
                     batches.setdefault(job["chat_id"], {"joins": [], "job": None})["job"] = job
                 async def handle_group(batch):
-                    await handle_join_jobs(batch["joins"], client)
-                    if batch["job"]:
-                        await apply(batch["job"], client)
-                        await report(client, batch["job"]["chat_id"], "heartbeat")
+                    chat_id = (
+                        batch["job"]["chat_id"] if batch["job"]
+                        else batch["joins"][0]["chat_id"]
+                    )
+                    async with group_locks.for_chat(chat_id):
+                        await handle_join_jobs(batch["joins"], client)
+                        if batch["job"]:
+                            await apply(batch["job"], client)
+                            await report(client, chat_id, "heartbeat")
                 outcomes = await dispatch_groups(list(batches.values()), handle_group)
                 for outcome in outcomes:
                     if isinstance(outcome, Exception):
                         print(f"[group] {outcome}", file=sys.stderr)
             except Exception as exc:
-                print(f"[loop] {exc}", file=sys.stderr)
+                print(f"[loop] {redact_proxy_credentials(exc)}", file=sys.stderr)
             await asyncio.sleep(POLL_SECONDS)
 
 
