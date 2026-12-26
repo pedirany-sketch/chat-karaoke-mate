@@ -22,10 +22,18 @@ export async function authenticatedApi<T extends ApiResult>(path: ManagementPath
   const controller = new AbortController();
   controllers.add(controller);
   try {
-    const response = await fetch(path, {
-      method: "POST", headers: await authHeaders(), credentials: "include",
+    const headers = await authHeaders();
+    let response = await fetch(path, {
+      method: "POST", headers, credentials: "include",
       body: JSON.stringify(payload), signal: controller.signal, cache: "no-store",
     });
+    // A stale Supabase token must not mask a valid Telegram owner cookie.
+    if ((response.status === 401 || response.status === 403) && "Authorization" in headers) {
+      response = await fetch(path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify(payload), signal: controller.signal, cache: "no-store",
+      });
+    }
     if (response.status === 401 || response.status === 403) {
       window.dispatchEvent(new Event("external-auth-access-changed"));
       return { ok: false, error: response.status === 401 ? "Sign in required or session expired" : "You do not have permission for this operation" } as T;
