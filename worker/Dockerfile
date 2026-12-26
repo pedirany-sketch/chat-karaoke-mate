@@ -7,6 +7,6 @@ RUN apt-get update \
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY voice_worker.py music_search.py session_string.py worker_runtime.py ./
+COPY voice_worker.py music_search.py session_string.py worker_runtime.py proxy_config.py ./
 
 CMD ["python", "-u", "voice_worker.py"]

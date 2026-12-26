@@ -1,15 +1,34 @@
 import asyncio
 import unittest
-from worker_runtime import WorkerHealth, dispatch_groups
+from worker_runtime import GroupLockRegistry, WorkerHealth, dispatch_groups
 
 
 class RuntimeTests(unittest.TestCase):
-    def test_health_requires_recent_successful_poll(self):
+    def test_liveness_is_independent_from_readiness(self):
         health = WorkerHealth()
+        self.assertTrue(health.live())
         self.assertFalse(health.ready())
         health.record_poll()
         self.assertTrue(health.ready(health.last_poll + 2))
         self.assertFalse(health.ready(health.last_poll + 91))
+
+    def test_group_lock_registry_reuses_one_lock_per_chat(self):
+        locks = GroupLockRegistry()
+        self.assertIs(locks.for_chat(-1001), locks.for_chat(-1001))
+        self.assertIsNot(locks.for_chat(-1001), locks.for_chat(-1002))
+
+    def test_same_chat_operations_are_serialized(self):
+        async def check():
+            locks = GroupLockRegistry()
+            entered = []
+            async def operation(label):
+                async with locks.for_chat(-1001):
+                    entered.append(label + "-start")
+                    await asyncio.sleep(0.01)
+                    entered.append(label + "-end")
+            await asyncio.gather(operation("a"), operation("b"))
+            self.assertEqual(entered, ["a-start", "a-end", "b-start", "b-end"])
+        asyncio.run(check())
 
     def test_failed_group_does_not_block_another_group(self):
         async def check():

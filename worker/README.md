@@ -46,12 +46,15 @@ Telegram the player panel switches from “Streamer offline” to live playback.
    `SESSION_STRING` (same values as `.env.example`). `TG_API_ID`, `TG_API_HASH`
    and `TG_SESSION_STRING` are also accepted aliases, but Lovable secrets are
    not copied to Railway automatically. Enter them privately in Railway.
+   The worker cannot start without WORKER_KEY, API_ID, API_HASH and
+   SESSION_STRING; it reports missing variable names without printing values.
 4. Set a stable unique `WORKER_ID`, such as `music-shared` (not a secret).
    Use one replica per authorized user session. For a dedicated worker create
    another service with a separate authorized assistant account and worker ID.
 5. In `/admin` select a group, leave its worker assignment blank for shared
-   service, or enter the exact dedicated `WORKER_ID`. A healthy `/health` means
-   Telegram startup and a recent successful app poll, not confirmed audible audio.
+   service, or enter the exact dedicated `WORKER_ID`. `/health` is a liveness
+   check (HTTP 200 while the process runs); `/ready` becomes 200 only after a
+   successful app poll. Neither endpoint proves audible audio.
 6. If deployment fails, check Railway build/runtime logs. No Railway account or
    logs are available to the Lovable agent unless you provide an accessible connection.
 
@@ -81,6 +84,23 @@ domestic attempt, or tune `DOMESTIC_SEARCH_TIMEOUT` (2–15 seconds).
 
 `yt-dlp` is in `requirements.txt`; keep it updated (`pip install -U yt-dlp`) as
 YouTube changes often. `ffmpeg` must be on PATH.
+
+## Proxy configuration
+
+- `PROXY_URL` optionally proxies Radio Javan and yt-dlp media resolution.
+  Supported schemes: HTTP, HTTPS, SOCKS4 and SOCKS5.
+- `TELEGRAM_PROXY_URL` optionally proxies the Pyrogram/MTProto connection.
+  Supported schemes: HTTP CONNECT, SOCKS4 and SOCKS5.
+- Standard `HTTPS_PROXY` / `HTTP_PROXY` variables can proxy HTTPX calls to
+  `PLAYER_API`. Proxy credentials belong only in Railway Variables, never in
+  GitHub, a public proxy-list file, logs or chat. Do not fetch credential-bearing
+  proxy URLs from public JSON files.
+- Leave proxy variables empty for direct connections. Media and Telegram
+  proxies are independent; successful download does not prove MTProto access.
+
+`DOWNLOAD_CONCURRENCY` controls simultaneous resolver jobs (default 2, max 8).
+Each group has its own operation lock so command polling and stream-ended callbacks
+cannot mutate the same group's playback state concurrently.
 
 ## Multiple workers
 

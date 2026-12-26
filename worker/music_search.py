@@ -83,9 +83,10 @@ def extract_catalog_candidate(document: str, base_url: str) -> str | None:
 class RadioJavanProvider:
     """Search Radio Javan's public website without attempting access-control bypasses."""
 
-    def __init__(self, timeout: float = 7.0) -> None:
+    def __init__(self, timeout: float = 7.0, proxy: str | None = None) -> None:
         self.endpoint = "https://www.radiojavan.com/search"
         self.timeout = max(2.0, min(timeout, 15.0))
+        self.proxy = proxy
 
     def search(self, query: str) -> str | None:
         import httpx
@@ -97,6 +98,7 @@ class RadioJavanProvider:
             with httpx.Client(
                 timeout=self.timeout,
                 follow_redirects=True,
+                proxy=self.proxy,
                 headers={
                     "Accept": "text/html,application/xhtml+xml",
                     "User-Agent": "PediMusic/1.0 public-catalog-search",
