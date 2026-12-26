@@ -48,10 +48,17 @@ export async function currentIdentity(): Promise<{ identity?: WebIdentity; statu
   try {
     let accessToken: string | undefined;
     try { accessToken = (await externalAuth().auth.getSession()).data.session?.access_token; } catch { /* Continue with the Telegram HttpOnly cookie. */ }
-    const response = await fetch("/api/public/auth/session", {
-      ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+
+    const requestIdentity = async (token?: string) => fetch("/api/public/auth/session", {
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
       credentials: "include", cache: "no-store",
     });
+
+    let response = await requestIdentity(accessToken);
+    // A legacy/stale Supabase identity must not shadow the signed Telegram owner cookie.
+    if ((response.status === 401 || response.status === 403) && accessToken) {
+      response = await requestIdentity();
+    }
     if (!response.ok) return { status: response.status };
     const identity = await response.json() as WebIdentity;
     if (!identity.userId || !["owner", "admin", "user"].includes(identity.role)) return { status: 403 };
