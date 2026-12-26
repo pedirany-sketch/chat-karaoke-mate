@@ -13,3 +13,7 @@
 - A verified saved destination token supersedes initial environment credentials; legacy music registrations do not override them, preventing invalid old tokens from breaking migration.
 - Resolve command usernames from the selected bot's current BotFullInfo, including active usernames, to follow Telegram renames without losing addressed commands.
 - Playback jobs, group joins and worker reports share the same per-group lease and optional worker assignment, preventing multiple services from controlling one group.
+
+## Web authentication
+- Web accounts and roles use a separately pinned external Auth project; generated Lovable Cloud clients remain exclusively for existing application data. This prevents accidental data migration.
+- Management handlers verify the external Auth bearer and read roles with that same bearer under target RLS; worker keys authenticate machine workers only. This prevents browser management bypasses.

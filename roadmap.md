@@ -9,3 +9,8 @@
 - [ ] Publish latest changes before registering new production webhook.
 - [ ] Git sync requires owner connection in Project settings → Git.
 - [ ] Live assistant audio requires an online authorized voice worker.
+
+## External Auth-only implementation
+- [ ] Separate target Auth client, verified role lookup, and protected pages/APIs.
+- [ ] Verify authentication boundaries, existing machine flows, and browser behavior.
+- [ ] Document configuration and trusted owner bootstrap; no publication requested.

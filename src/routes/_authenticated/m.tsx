@@ -1,8 +1,9 @@
+import { authenticatedApi } from "@/lib/auth/api";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pause, Play, SkipForward, Square, Volume1, Volume2 } from "lucide-react";
 
-export const Route = createFileRoute("/m")({
+export const Route = createFileRoute("/_authenticated/m")({
   validateSearch: (s: Record<string, unknown>) => ({ chat: s['chat'] ? Number(s['chat']) : undefined }),
   head: () => ({
     meta: [
@@ -26,60 +27,41 @@ type State = {
 };
 
 async function call(payload: Record<string, unknown>) {
-  const res = await fetch("/api/public/player/console", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  return (await res.json()) as { ok?: boolean; error?: string; state?: State };
+  return authenticatedApi<{ ok?: boolean; error?: string; state?: State }>("/api/public/player/console", payload);
 }
 
 function MobilePlayer() {
   const { chat } = Route.useSearch();
-  const [key, setKey] = useState("");
-  const [authed, setAuthed] = useState(false);
   const [state, setState] = useState<State | null>(null);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   const run = useCallback(
-    async (payload: Record<string, unknown>, k = key) => {
+    async (payload: Record<string, unknown>) => {
       if (!chat) return {};
       setBusy(true);
       setMsg(null);
-      const d = await call({ worker_key: k.trim(), chat_id: chat, ...payload });
+      const d = await call({ chat_id: chat, ...payload });
       setBusy(false);
       if (d.error) setMsg(d.error);
       if (d.state) setState(d.state);
       return d;
     },
-    [chat, key],
+    [chat],
   );
 
   useEffect(() => {
     (window as unknown as { Telegram?: { WebApp?: { ready: () => void; expand: () => void } } }).Telegram?.WebApp?.expand?.();
-    const saved = localStorage.getItem("pedi_admin_key");
-    if (saved) {
-      setKey(saved);
-      void run({ action: "status" }, saved).then((d) => d.ok !== false && d.state && setAuthed(true));
-    }
+    void run({ action: "status" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat]);
 
   useEffect(() => {
-    if (!authed) return;
-    const t = setInterval(() => void call({ worker_key: key.trim(), chat_id: chat, action: "status" }).then((d) => d.state && setState(d.state)), 6000);
+    if (!chat) return;
+    const t = setInterval(() => void call({ chat_id: chat, action: "status" }).then((d) => d.state && setState(d.state)), 6000);
     return () => clearInterval(t);
-  }, [authed, key, chat]);
-
-  const login = async () => {
-    const d = await run({ action: "status" });
-    if (d.state) {
-      localStorage.setItem("pedi_admin_key", key.trim());
-      setAuthed(true);
-    }
-  };
+  }, [chat]);
 
   if (!chat)
     return <main dir="rtl" className="p-6 text-center text-muted-foreground">این صفحه را از دکمهٔ «پنل موبایل پخش» داخل گروه باز کنید.</main>;
@@ -99,13 +81,7 @@ function MobilePlayer() {
 
       {msg && <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{msg}</p>}
 
-      {!authed ? (
-        <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">کلید ورکر را یک بار وارد کنید.</p>
-          <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="کلید ورکر" className="w-full rounded-md border border-input bg-background px-3 py-3" />
-          <button className="w-full rounded-md bg-primary py-3 font-semibold text-primary-foreground disabled:opacity-50" disabled={busy || key.length < 10} onClick={login}>ورود</button>
-        </section>
-      ) : (
+      {
         <>
           <section className="rounded-2xl border border-border bg-card p-6 text-center">
             <p className="text-xs text-muted-foreground">در حال پخش</p>
@@ -136,7 +112,7 @@ function MobilePlayer() {
             </ol>
           </section>
         </>
-      )}
+      }
     </main>
   );
 }

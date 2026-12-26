@@ -1,6 +1,7 @@
+import { authorizeExternal } from "@/lib/auth/verify.server";
 // Owner console for real playback: enqueue a song / YouTube link into a group's
 // voice-chat queue from the /setup page, and drive transport there.
-// Gated by the owner worker key (same key the voice worker uses).
+// Gated by external Auth and an Admin/Owner role; worker keys do not authorize browser management.
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import * as player from "@/lib/telegram/player.server";
@@ -8,12 +9,10 @@ import { searchTrack } from "@/lib/telegram/search.server";
 import { deliverTrack, streamerOnline } from "@/lib/telegram/deliver.server";
 import { renderPlayerPanel } from "@/lib/telegram/panels.server";
 import { runAsBot, tryCall } from "@/lib/telegram/tg.server";
-import { safeEqual, workerKey } from "@/lib/telegram/worker-auth.server";
 import { db } from "@/lib/telegram/db.server";
 import { getAssistant, inviteAssistant } from "@/lib/telegram/assistant.server";
 
 const schema = z.object({
-  worker_key: z.string().min(10).max(200),
   action: z.enum([
     "status",
     "play",
@@ -63,13 +62,12 @@ export const Route = createFileRoute("/api/public/player/console")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const authorization = await authorizeExternal(request, ["admin", "owner"]);
+        if (authorization.response) return authorization.response;
         const parsed = schema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return Response.json({ error: "invalid payload" }, { status: 400 });
         const body = parsed.data;
 
-        if (!safeEqual(body.worker_key.trim(), await workerKey())) {
-          return Response.json({ error: "کلید نامعتبر است / invalid worker key" }, { status: 401 });
-        }
 
         if (body.action === "groups") {
           const { data } = await db()
@@ -198,7 +196,7 @@ export const Route = createFileRoute("/api/public/player/console")({
             return Response.json({ ok: true, state: await snapshot(chatId) });
           });
         } catch (error) {
-          return Response.json({ error: String(error).slice(0, 300) }, { status: 502 });
+          return Response.json({ error: "Operation unavailable" }, { status: 502 });
         }
       },
     },

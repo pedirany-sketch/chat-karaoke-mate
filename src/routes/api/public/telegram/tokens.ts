@@ -1,17 +1,16 @@
+import { authorizeExternal } from "@/lib/auth/verify.server";
 // Token console API — used by the /setup page.
-// Everything here is gated by the owner-only worker key (send /workerkey to the
-// bot in a private chat). Tokens are stored server-side in bot_registrations
+// Everything here requires an externally verified Owner account. Tokens are stored server-side in bot_registrations
 // (no browser access) and are never sent back to the client.
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { BOTS, isBotId, type BotId } from "@/lib/telegram/bots";
 import { callTelegram, resolveBotToken, runAsBot } from "@/lib/telegram/tg.server";
-import { resolvedBotWebhookSecret, safeEqual, workerKey } from "@/lib/telegram/worker-auth.server";
+import { resolvedBotWebhookSecret } from "@/lib/telegram/worker-auth.server";
 import { webhookMatches, tokenMatchesBot } from "@/lib/telegram/connection-policy";
 import { db } from "@/lib/telegram/db.server";
 
 const bodySchema = z.object({
-  worker_key: z.string().min(10).max(200),
   action: z.enum(["status", "save", "webhook", "clear"]),
   bot_id: z.string().max(30).optional(),
   token: z.string().max(200).optional(),
@@ -63,7 +62,7 @@ async function statusOf(origin: string) {
           };
         });
       } catch (error) {
-        entry["error"] = String(error).slice(0, 300);
+        entry["error"] = "Operation unavailable";
       }
     }
     out.push(entry);
@@ -88,13 +87,12 @@ export const Route = createFileRoute("/api/public/telegram/tokens")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const authorization = await authorizeExternal(request, ["owner"]);
+        if (authorization.response) return authorization.response;
         const parsed = bodySchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return Response.json({ error: "invalid payload" }, { status: 400 });
         const body = parsed.data;
 
-        if (!safeEqual(body.worker_key.trim(), await workerKey())) {
-          return Response.json({ error: "کلید نامعتبر است / invalid worker key" }, { status: 401 });
-        }
         const origin = new URL(request.url).origin;
 
         if (body.action === "status") {
@@ -172,7 +170,7 @@ export const Route = createFileRoute("/api/public/telegram/tokens")({
             );
           if (writeError) throw new Error("ثبت زمان اتصال ناموفق بود");
         } catch (error) {
-          webhookError = String(error).slice(0, 300);
+          webhookError = "Operation unavailable";
         }
 
         return Response.json({ ok: !webhookError, error: webhookError, bots: await statusOf(origin) });

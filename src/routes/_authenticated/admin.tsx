@@ -1,7 +1,8 @@
+import { authenticatedApi } from "@/lib/auth/api";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-export const Route = createFileRoute("/admin")({
+export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
       { title: "پنل ادمین پدی موزیک | گروه‌ها و پخش زنده" },
@@ -29,16 +30,10 @@ type State = {
 };
 
 async function call(payload: Record<string, unknown>) {
-  const res = await fetch("/api/public/player/console", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  return (await res.json()) as { ok?: boolean; error?: string; groups?: Group[]; state?: State };
+  return authenticatedApi<{ ok?: boolean; error?: string; groups?: Group[]; state?: State }>("/api/public/player/console", payload);
 }
 
 function AdminPage() {
-  const [key, setKey] = useState("");
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [chat, setChat] = useState<number | null>(null);
   const [state, setState] = useState<State | null>(null);
@@ -47,25 +42,16 @@ function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    const saved = localStorage.getItem("pedi_admin_key");
-    if (saved) setKey(saved);
-  }, []);
 
   const run = async (payload: Record<string, unknown>) => {
     setBusy(true);
     setMsg(null);
-    const data = await call({ worker_key: key.trim(), ...payload });
+    const data = await call(payload);
     setBusy(false);
     if (data.error) setMsg(data.error);
     if (data.groups) setGroups(data.groups);
     if (data.state) setState(data.state);
     return data;
-  };
-
-  const login = async () => {
-    const d = await run({ action: "groups" });
-    if (d.ok) localStorage.setItem("pedi_admin_key", key.trim());
   };
 
   const pick = (id: number) => {
@@ -75,9 +61,9 @@ function AdminPage() {
 
   useEffect(() => {
     if (!chat) return;
-    const t = setInterval(() => void call({ worker_key: key.trim(), action: "status", chat_id: chat }).then((d) => d.state && setState(d.state)), 8000);
+    const t = setInterval(() => void call({ action: "status", chat_id: chat }).then((d) => d.state && setState(d.state)), 8000);
     return () => clearInterval(t);
-  }, [chat, key]);
+  }, [chat]);
 
   const btn = "rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50";
   const ghost = "rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50";
@@ -86,10 +72,7 @@ function AdminPage() {
     <main dir="rtl" className="mx-auto max-w-5xl space-y-6 p-4 text-foreground">
       <h1 className="text-2xl font-bold">پنل ادمین پدی موزیک</h1>
 
-      <section className="flex gap-2 rounded-lg border border-border bg-card p-4">
-        <input type="password" aria-label="کلید ورکر" value={key} onChange={(e) => setKey(e.target.value)} placeholder="کلید ورکر (worker key)" className="flex-1 rounded-md border border-input bg-background px-3 py-2" />
-        <button className={btn} disabled={busy || key.length < 10} onClick={login}>ورود</button>
-      </section>
+      <button className={btn} disabled={busy} onClick={() => void run({ action: "groups" })}>بارگذاری گروه‌ها</button>
 
       {msg && <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{msg}</p>}
 

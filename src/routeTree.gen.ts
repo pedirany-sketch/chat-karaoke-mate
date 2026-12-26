@@ -10,10 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AccessDeniedRouteImport } from './routes/access-denied'
 import { Route as GameRouteImport } from './routes/game'
-import { Route as MRouteImport } from './routes/m'
-import { Route as SetupRouteImport } from './routes/setup'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedMRouteImport } from './routes/_authenticated/m'
+import { Route as AuthenticatedSetupRouteImport } from './routes/_authenticated/setup'
+import { Route as ApiPublicAuthSessionRouteImport } from './routes/api/public/auth/session'
 import { Route as ApiPublicGameSessionRouteImport } from './routes/api/public/game/session'
 import { Route as ApiPublicPlayerConsoleRouteImport } from './routes/api/public/player/console'
 import { Route as ApiPublicPlayerWorkerRouteImport } from './routes/api/public/player/worker'
@@ -27,9 +31,13 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccessDeniedRoute = AccessDeniedRouteImport.update({
+  id: '/access-denied',
+  path: '/access-denied',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GameRoute = GameRouteImport.update({
@@ -37,14 +45,29 @@ const GameRoute = GameRouteImport.update({
   path: '/game',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MRoute = MRouteImport.update({
-  id: '/m',
-  path: '/m',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SetupRoute = SetupRouteImport.update({
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMRoute = AuthenticatedMRouteImport.update({
+  id: '/m',
+  path: '/m',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSetupRoute = AuthenticatedSetupRouteImport.update({
   id: '/setup',
   path: '/setup',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiPublicAuthSessionRoute = ApiPublicAuthSessionRouteImport.update({
+  id: '/api/public/auth/session',
+  path: '/api/public/auth/session',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicGameSessionRoute = ApiPublicGameSessionRouteImport.update({
@@ -86,10 +109,13 @@ const ApiPublicTelegramWebhookRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/access-denied': typeof AccessDeniedRoute
   '/game': typeof GameRoute
-  '/m': typeof MRoute
-  '/setup': typeof SetupRoute
+  '/login': typeof LoginRoute
+  '/admin': typeof AuthenticatedAdminRoute
+  '/m': typeof AuthenticatedMRoute
+  '/setup': typeof AuthenticatedSetupRoute
+  '/api/public/auth/session': typeof ApiPublicAuthSessionRoute
   '/api/public/game/session': typeof ApiPublicGameSessionRoute
   '/api/public/player/console': typeof ApiPublicPlayerConsoleRoute
   '/api/public/player/worker': typeof ApiPublicPlayerWorkerRoute
@@ -100,10 +126,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/access-denied': typeof AccessDeniedRoute
   '/game': typeof GameRoute
-  '/m': typeof MRoute
-  '/setup': typeof SetupRoute
+  '/login': typeof LoginRoute
+  '/admin': typeof AuthenticatedAdminRoute
+  '/m': typeof AuthenticatedMRoute
+  '/setup': typeof AuthenticatedSetupRoute
+  '/api/public/auth/session': typeof ApiPublicAuthSessionRoute
   '/api/public/game/session': typeof ApiPublicGameSessionRoute
   '/api/public/player/console': typeof ApiPublicPlayerConsoleRoute
   '/api/public/player/worker': typeof ApiPublicPlayerWorkerRoute
@@ -115,10 +144,14 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/access-denied': typeof AccessDeniedRoute
   '/game': typeof GameRoute
-  '/m': typeof MRoute
-  '/setup': typeof SetupRoute
+  '/login': typeof LoginRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/m': typeof AuthenticatedMRoute
+  '/_authenticated/setup': typeof AuthenticatedSetupRoute
+  '/api/public/auth/session': typeof ApiPublicAuthSessionRoute
   '/api/public/game/session': typeof ApiPublicGameSessionRoute
   '/api/public/player/console': typeof ApiPublicPlayerConsoleRoute
   '/api/public/player/worker': typeof ApiPublicPlayerWorkerRoute
@@ -131,10 +164,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/admin'
+    | '/access-denied'
     | '/game'
+    | '/login'
+    | '/admin'
     | '/m'
     | '/setup'
+    | '/api/public/auth/session'
     | '/api/public/game/session'
     | '/api/public/player/console'
     | '/api/public/player/worker'
@@ -145,10 +181,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin'
+    | '/access-denied'
     | '/game'
+    | '/login'
+    | '/admin'
     | '/m'
     | '/setup'
+    | '/api/public/auth/session'
     | '/api/public/game/session'
     | '/api/public/player/console'
     | '/api/public/player/worker'
@@ -159,10 +198,14 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/admin'
+    | '/_authenticated'
+    | '/access-denied'
     | '/game'
-    | '/m'
-    | '/setup'
+    | '/login'
+    | '/_authenticated/admin'
+    | '/_authenticated/m'
+    | '/_authenticated/setup'
+    | '/api/public/auth/session'
     | '/api/public/game/session'
     | '/api/public/player/console'
     | '/api/public/player/worker'
@@ -174,10 +217,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminRoute: typeof AdminRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AccessDeniedRoute: typeof AccessDeniedRoute
   GameRoute: typeof GameRoute
-  MRoute: typeof MRoute
-  SetupRoute: typeof SetupRoute
+  LoginRoute: typeof LoginRoute
+  ApiPublicAuthSessionRoute: typeof ApiPublicAuthSessionRoute
   ApiPublicGameSessionRoute: typeof ApiPublicGameSessionRoute
   ApiPublicPlayerConsoleRoute: typeof ApiPublicPlayerConsoleRoute
   ApiPublicPlayerWorkerRoute: typeof ApiPublicPlayerWorkerRoute
@@ -196,11 +240,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/access-denied': {
+      id: '/access-denied'
+      path: '/access-denied'
+      fullPath: '/access-denied'
+      preLoaderRoute: typeof AccessDeniedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/game': {
@@ -210,18 +261,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GameRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/m': {
-      id: '/m'
-      path: '/m'
-      fullPath: '/m'
-      preLoaderRoute: typeof MRouteImport
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/setup': {
-      id: '/setup'
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/m': {
+      id: '/_authenticated/m'
+      path: '/m'
+      fullPath: '/m'
+      preLoaderRoute: typeof AuthenticatedMRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/setup': {
+      id: '/_authenticated/setup'
       path: '/setup'
       fullPath: '/setup'
-      preLoaderRoute: typeof SetupRouteImport
+      preLoaderRoute: typeof AuthenticatedSetupRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/auth/session': {
+      id: '/api/public/auth/session'
+      path: '/api/public/auth/session'
+      fullPath: '/api/public/auth/session'
+      preLoaderRoute: typeof ApiPublicAuthSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/game/session': {
@@ -276,12 +348,28 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedMRoute: typeof AuthenticatedMRoute
+  AuthenticatedSetupRoute: typeof AuthenticatedSetupRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedMRoute: AuthenticatedMRoute,
+  AuthenticatedSetupRoute: AuthenticatedSetupRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdminRoute: AdminRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AccessDeniedRoute: AccessDeniedRoute,
   GameRoute: GameRoute,
-  MRoute: MRoute,
-  SetupRoute: SetupRoute,
+  LoginRoute: LoginRoute,
+  ApiPublicAuthSessionRoute: ApiPublicAuthSessionRoute,
   ApiPublicGameSessionRoute: ApiPublicGameSessionRoute,
   ApiPublicPlayerConsoleRoute: ApiPublicPlayerConsoleRoute,
   ApiPublicPlayerWorkerRoute: ApiPublicPlayerWorkerRoute,

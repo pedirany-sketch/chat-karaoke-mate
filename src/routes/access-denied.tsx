@@ -1,0 +1,5 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+export const Route = createFileRoute("/access-denied")({
+  head: () => ({ meta: [{ title: "Access denied | Voice Party Bot" }, { name: "description", content: "This account does not have management permission." }, { property: "og:title", content: "Access denied | Voice Party Bot" }, { property: "og:description", content: "Management access requires an authorized role." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  component: () => <main className="mx-auto max-w-lg space-y-4 p-8"><h1 className="text-2xl font-bold">Access denied</h1><p>Your account does not have permission to open this page. Ask the project owner to assign the appropriate role.</p><Link to="/">Return home</Link></main>,
+});

@@ -1,7 +1,10 @@
+import { authenticatedApi } from "@/lib/auth/api";
 import { createFileRoute } from "@tanstack/react-router";
+import { requireWebRole } from "@/lib/auth/guards";
 import { useState } from "react";
 
-export const Route = createFileRoute("/setup")({
+export const Route = createFileRoute("/_authenticated/setup")({
+  beforeLoad: () => requireWebRole(["owner"]),
   head: () => ({
     meta: [
       { title: "تنظیم توکن ربات‌ها | پدی و پدی موزیک" },
@@ -38,16 +41,10 @@ type BotStatus = {
 };
 
 async function api(payload: Record<string, unknown>) {
-  const res = await fetch("/api/public/telegram/tokens", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  return (await res.json()) as { ok?: boolean; error?: string; bots?: BotStatus[] };
+  return authenticatedApi<{ ok?: boolean; error?: string; bots?: BotStatus[] }>("/api/public/telegram/tokens", payload);
 }
 
 function SetupPage() {
-  const [key, setKey] = useState("");
   const [bots, setBots] = useState<BotStatus[] | null>(null);
   const [tokens, setTokens] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -58,7 +55,7 @@ function SetupPage() {
     setBusy(label);
     setError(null);
     setMessage(null);
-    const data = await api({ worker_key: key.trim(), ...payload });
+    const data = await api(payload);
     setBusy(null);
     if (data.bots) setBots(data.bots);
     if (data.error) setError(data.error);
@@ -77,33 +74,7 @@ function SetupPage() {
 
         <p className="mt-4 text-sm text-muted-foreground">برای ربات موزیک، توکن @Pedimusic_bot را همین‌جا وارد کنید، نه در گفتگو. نام فعلی تا ثبت توکن معتبر تغییر نمی‌کند.</p>
 
-        <div className="mt-8 rounded-xl border border-border p-5">
-          <label className="text-sm font-semibold" htmlFor="wkey">
-            کلید مالک (Worker Key)
-          </label>
-          <p className="mt-1 text-xs text-muted-foreground">
-            در چت خصوصی ربات دستور <code>/workerkey</code> را بفرستید و خروجی را اینجا بگذارید.
-          </p>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <input
-              id="wkey"
-              type="password"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              placeholder="worker key"
-              className="flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-              dir="ltr"
-            />
-            <button
-              type="button"
-              disabled={!key.trim() || busy !== null}
-              onClick={() => void run("status", { action: "status" }, "وضعیت خوانده شد")}
-              className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-            >
-              {busy === "status" ? "..." : "ورود / بررسی وضعیت"}
-            </button>
-          </div>
-        </div>
+        <button type="button" disabled={busy !== null} onClick={() => void run("status", { action: "status" }, "وضعیت خوانده شد")} className="mt-8 rounded-lg bg-primary px-5 py-2 text-primary-foreground disabled:opacity-50">{busy === "status" ? "..." : "بررسی وضعیت"}</button>
 
         {error && (
           <p className="mt-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
@@ -216,7 +187,7 @@ function SetupPage() {
           </article>
         ))}
 
-        {bots && <PlayConsole workerKey={key.trim()} />}
+        {bots && <PlayConsole />}
 
         {bots && (
           <section className="mt-6 rounded-xl border border-border p-5 text-sm">
@@ -254,20 +225,10 @@ type PlayerSnapshot = {
 };
 
 async function playerApi(payload: Record<string, unknown>) {
-  const res = await fetch("/api/public/player/console", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  return (await res.json()) as {
-    ok?: boolean;
-    error?: string;
-    groups?: Group[];
-    state?: PlayerSnapshot;
-  };
+  return authenticatedApi<{ ok?: boolean; error?: string; groups?: Group[]; state?: PlayerSnapshot }>("/api/public/player/console", payload);
 }
 
-function PlayConsole({ workerKey }: { workerKey: string }) {
+function PlayConsole() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [chatId, setChatId] = useState("");
   const [query, setQuery] = useState("");
@@ -280,7 +241,7 @@ function PlayConsole({ workerKey }: { workerKey: string }) {
     setBusy(label);
     setErr(null);
     setNote(null);
-    const data = await playerApi({ worker_key: workerKey, chat_id: chatId, ...payload });
+    const data = await playerApi({ chat_id: chatId, ...payload });
     setBusy(null);
     if (data.groups) {
       setGroups(data.groups);
