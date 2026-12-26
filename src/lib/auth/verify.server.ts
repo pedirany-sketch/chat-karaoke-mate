@@ -9,7 +9,7 @@ export function authDenied(status: 401 | 403) {
 /** Accepts either the existing Supabase bearer session or a signed owner-only Telegram Mini App cookie. */
 export async function authorizeExternal(request: Request, allowed: readonly WebRole[], fetcher: typeof fetch = fetch): Promise<Authorization> {
   const header = request.headers.get("Authorization") ?? "";
-  const match = /^Bearer ([^\\s]+)$/i.exec(header);
+  const match = /^Bearer ([^\s]+)$/i.exec(header);
   const token = match?.[1];
 
   if (!token) {
