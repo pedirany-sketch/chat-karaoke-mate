@@ -20,16 +20,14 @@ export function isTrustedAppRequest(request: Request) {
   return origin === APP_ORIGIN && (!fetchSite || fetchSite === "same-origin");
 }
 
-export async function verifyTelegramInitData(initData: string) {
-  const botToken = await resolveBotToken("pedi-music");
+/** Pure Telegram WebApp HMAC and freshness validation, separated for deterministic tests. */
+export function validateTelegramInitData(initData: string, botToken: string, now = Math.floor(Date.now() / 1000)) {
   if (!botToken || !initData || initData.length > 8192) return null;
-
   const params = new URLSearchParams(initData);
   const keys = [...params.keys()];
   if (new Set(keys).size !== keys.length) return null;
   const hash = params.get("hash") ?? "";
   const authDate = Number(params.get("auth_date"));
-  const now = Math.floor(Date.now() / 1000);
   if (!Number.isSafeInteger(authDate) || authDate > now + 30 || now - authDate > MAX_INIT_AGE_SECONDS) return null;
 
   const userRaw = params.get("user");
@@ -40,14 +38,18 @@ export async function verifyTelegramInitData(initData: string) {
 
   params.delete("hash");
   const dataCheckString = [...params.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
   const secretKey = createHmac("sha256", "WebAppData").update(botToken).digest();
   const expected = createHmac("sha256", secretKey).update(dataCheckString).digest("hex");
-  if (!equalHex(hash, expected)) return null;
+  return equalHex(hash, expected) ? TELEGRAM_OWNER_ID : null;
+}
 
-  return { telegramId: TELEGRAM_OWNER_ID, botToken };
+export async function verifyTelegramInitData(initData: string) {
+  const botToken = await resolveBotToken("pedi-music");
+  const telegramId = botToken ? validateTelegramInitData(initData, botToken) : null;
+  return telegramId ? { telegramId, botToken: botToken! } : null;
 }
 
 export function createTelegramSession(botToken: string) {
