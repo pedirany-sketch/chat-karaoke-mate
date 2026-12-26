@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { TELEGRAM_OWNER_ID, validateTelegramInitData } from "./telegram.server";
+import { TELEGRAM_OWNER_ID, validateTelegramInitData } from "./telegram-validation";
 
 const botToken = "123456:synthetic-test-token";
 const now = 1_800_000_000;
