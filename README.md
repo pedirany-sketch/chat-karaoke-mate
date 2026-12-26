@@ -28,16 +28,24 @@ npm run dev
 - React
 - Tailwind CSS
 
-## External Auth-only web accounts
+## Panel authentication
 
-Web login uses the separately pinned external Auth project. Existing generated
-`src/integrations/supabase/*` clients, Cloud data, Telegram roles and machine
-worker authentication are unchanged. Never change `SUPABASE_URL` or any
-`VITE_SUPABASE_*` variable to configure web accounts.
+The published management panel supports owner sign-in through the Telegram Mini
+App launched from the private chat with `@Pedimusic_bot`. The server validates
+the signed `initData` using that bot's own token, checks freshness, and only
+accepts Telegram user ID `5903032289`. It then issues a short-lived,
+HttpOnly/Secure/SameSite cookie signed with the same bot token. The Telegram
+owner cookie is accepted by management APIs only for the owner role and
+same-origin requests. Email/password Supabase Auth remains available as a
+backward-compatible path for existing separately provisioned admin accounts.
 
-The approved public URL and publishable key are in `src/lib/auth/config.ts`.
-No secret or service-role key is required for external Auth. Optional overrides
-must exactly match the approved public configuration; mismatches fail closed:
+Existing generated `src/integrations/supabase/*` clients, Cloud data, Telegram
+group roles and machine worker authentication are unchanged. Never change
+`SUPABASE_URL` or any `VITE_SUPABASE_*` variable to configure panel login.
+
+The approved public URL and publishable key for the legacy email/password path
+are in `src/lib/auth/config.ts`. No secret or service-role key is required in
+browser code. Optional overrides must exactly match the approved public configuration; mismatches fail closed:
 
 | Variable | Scope |
 | --- | --- |
@@ -51,7 +59,7 @@ these variables. Auth checks call `/auth/v1/user`; role checks read
 `public.user_roles` with the user's same bearer under the external project's RLS.
 No JWT is trusted by decoding it, and no external privileged key is used.
 
-### Target project configuration still required
+### Legacy email account configuration
 
 In the external project's Authentication settings, enable email/password signup
 and keep email confirmation enabled unless deliberately changed. Set Site URL
@@ -67,6 +75,17 @@ Auth UUID and update that account's `public.user_roles` row to `owner` using an
 out-of-band administrative action. Do not grant Owner to the first signup or by
 email domain. No bootstrap HTTP endpoint exists. Subsequent role administration
 also remains out-of-band; no client role-write policy is needed.
+
+### Telegram Mini App setup
+
+The `@Pedimusic_bot` private `/start` response displays the owner panel button
+only to Telegram user ID `5903032289`. The published app origin must remain
+`https://chat-karaoke-mate.lovable.app` for the server-side Origin check. The
+music bot's valid Bot API token must be available through its configured
+environment or the existing `bot_registrations` record. Never place the bot
+token in browser variables or source code. Telegram initData is accepted for
+five minutes; the resulting signed owner cookie expires after eight hours.
+The login exchange and logout endpoints require the exact published Origin.
 
 ### Access boundaries
 
