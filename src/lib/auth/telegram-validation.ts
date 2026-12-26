@@ -31,7 +31,7 @@ export function validateTelegramInitData(initData: string, botToken: string, now
     .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
-  const secretKey = createHmac("sha256", "WebAppData").update(botToken).digest();
+  const secretKey = createHmac("sha256", botToken).update("WebAppData").digest();
   const expected = createHmac("sha256", secretKey).update(dataCheckString).digest("hex");
   return equalHex(hash, expected) ? TELEGRAM_OWNER_ID : null;
 }
